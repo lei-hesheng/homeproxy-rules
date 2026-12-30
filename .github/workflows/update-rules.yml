@@ -121,7 +121,7 @@ jobs:
                   ],
               },
               'adblock': {
-                  'local': None,
+                  'local': 'rules/adblock_extra.txt',
                   'upstream': [
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
                       'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules_domainset.txt',
