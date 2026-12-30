@@ -33,21 +33,93 @@ jobs:
           gunzip -f /tmp/tools/mihomo.gz
           chmod +x /tmp/tools/mihomo
 
-      - name: Compile custom .srs and .mrs rules
+      - name: Fetch upstream configs, merge, and compile .srs / .mrs
         run: |
           mkdir -p srs mrs lists
+          python3 - << 'PY'
+          import json, os, urllib.request
+
+          def fetch_lines(url):
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      return r.read().decode('utf-8', errors='ignore').splitlines()
+              except Exception as e:
+                  print(f"Warn: failed to fetch {url}: {e}")
+                  return []
+
+          def parse_domains(lines):
+              domains, suffixes = set(), set()
+              for raw in lines:
+                  line = raw.strip()
+                  if not line or line.startswith('#') or line.startswith(';'):
+                      continue
+                  if line.startswith('DOMAIN-SUFFIX,'):
+                      suffixes.add(line.split(',')[1].strip().lower())
+                  elif line.startswith('DOMAIN,'):
+                      domains.add(line.split(',')[1].strip().lower())
+                  elif line.startswith('+.'):
+                      suffixes.add(line[2:].strip().lower())
+                  elif ',' not in line and '/' not in line and ':' not in line:
+                      suffixes.add(line.lower())
+              return sorted(domains), sorted(suffixes)
+
+          sources = {
+              'ai': {
+                  'local': 'rules/ai.txt',
+                  'upstream': [
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Claude/Claude.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Gemini/Gemini.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Copilot/Copilot.list',
+                  ],
+              },
+              'proxy_extra': {
+                  'local': 'rules/proxy_extra.txt',
+                  'upstream': [
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Claude/Claude.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Gemini/Gemini.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GitHub/GitHub.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/YouTube/YouTube.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Netflix/Netflix.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Disney/Disney.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/TikTok/TikTok.list',
+                  ],
+              },
+              'direct_extra': {
+                  'local': 'rules/direct_extra.txt',
+                  'upstream': [
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple.list',
+                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/iCloud/iCloud.list',
+                  ],
+              },
+          }
+
+          for name, cfg in sources.items():
+              lines = open(cfg['local'], encoding='utf-8').read().splitlines()
+              for u in cfg['upstream']:
+                  lines.extend(fetch_lines(u))
+              domains, suffixes = parse_domains(lines)
+              rule = {}
+              if domains:
+                  rule['domain'] = domains
+              if suffixes:
+                  rule['domain_suffix'] = suffixes
+              with open(f'/tmp/{name}.json', 'w', encoding='utf-8') as f:
+                  json.dump({'version': 2, 'rules': [rule]}, f)
+              mrs_lines = [d for d in domains] + [f'+.{s}' for s in suffixes]
+              with open(f'/tmp/{name}.mrs.txt', 'w', encoding='utf-8') as f:
+                  f.write('\n'.join(mrs_lines) + '\n')
+              print(f'{name}: {len(domains)} exact domains, {len(suffixes)} suffixes')
+          PY
+
           cp rules/proxy_extra.txt lists/proxy_list.txt
           cp rules/direct_extra.txt lists/direct_list.txt
-
           for name in ai proxy_extra direct_extra; do
-            python3 -c "
-          import json
-          domains = [l.strip() for l in open('rules/${name}.txt') if l.strip() and not l.startswith('#')]
-          print(json.dumps({'version': 2, 'rules': [{'domain_suffix': domains}]}))
-          " > /tmp/${name}.json
             /tmp/tools/sing-box rule-set compile /tmp/${name}.json -o srs/${name}.srs
-
-            sed 's/^/+./' rules/${name}.txt > /tmp/${name}.mrs.txt
             /tmp/tools/mihomo convert-ruleset domain text /tmp/${name}.mrs.txt mrs/${name}.mrs
           done
 
@@ -57,7 +129,6 @@ jobs:
           curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv4.txt" -o lists/china_ip4.txt
           curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv6.txt" -o lists/china_ip6.txt
 
-          # Upstream .srs (sing-box)
           for f in geoip-cn.srs geosite-cn.srs geosite-geolocation-\!cn.srs geosite-openai.srs geosite-anthropic.srs geosite-telegram.srs geosite-github.srs geosite-youtube.srs geosite-netflix.srs; do
             if [[ "$f" == geoip-* ]]; then
               curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/${f#geoip-}" -o "srs/$f" || true
@@ -66,7 +137,6 @@ jobs:
             fi
           done
 
-          # Upstream .mrs (mihomo / iOS Stash)
           curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs" -o "mrs/geoip-cn.mrs" || true
           curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs" -o "mrs/geosite-cn.mrs" || true
           curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs" -o "mrs/geosite-geolocation-!cn.mrs" || true
