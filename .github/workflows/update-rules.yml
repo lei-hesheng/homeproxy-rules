@@ -20,7 +20,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download sing-box and mihomo
+      - name: Download sing-box
         run: |
           mkdir -p /tmp/tools
           AUTH="Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}"
@@ -29,16 +29,11 @@ jobs:
           tar -xzf /tmp/tools/sing-box.tar.gz -C /tmp/tools --strip-components=1
           chmod +x /tmp/tools/sing-box
 
-          MH_URL=$(curl -s -H "$AUTH" https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r '.assets[] | select(.name | test("mihomo-linux-amd64-v.*\\.gz$")) | select(.name | test("compatible|go120") | not) | .browser_download_url' | head -n1)
-          curl -sL "$MH_URL" -o /tmp/tools/mihomo.gz
-          gunzip -f /tmp/tools/mihomo.gz
-          chmod +x /tmp/tools/mihomo
-
-      - name: Fetch upstream configs, merge, and compile .srs / .mrs
+      - name: Fetch upstream configs, merge, and compile .srs
         run: |
-          mkdir -p srs mrs lists
+          mkdir -p srs lists
           python3 - << 'PY'
-          import json, os, urllib.request
+          import json, urllib.request
 
           def fetch_lines(url):
               try:
@@ -111,9 +106,6 @@ jobs:
                   rule['domain_suffix'] = suffixes
               with open(f'/tmp/{name}.json', 'w', encoding='utf-8') as f:
                   json.dump({'version': 2, 'rules': [rule]}, f)
-              mrs_lines = [d for d in domains] + [f'+.{s}' for s in suffixes]
-              with open(f'/tmp/{name}.mrs.txt', 'w', encoding='utf-8') as f:
-                  f.write('\n'.join(mrs_lines) + '\n')
               print(f'{name}: {len(domains)} exact domains, {len(suffixes)} suffixes')
           PY
 
@@ -121,10 +113,9 @@ jobs:
           cp rules/direct_extra.txt lists/direct_list.txt
           for name in ai proxy_extra direct_extra; do
             /tmp/tools/sing-box rule-set compile /tmp/${name}.json -o srs/${name}.srs
-            /tmp/tools/mihomo convert-ruleset domain text /tmp/${name}.mrs.txt mrs/${name}.mrs
           done
 
-      - name: Sync upstream China and iOS-Stash rules
+      - name: Sync upstream China and sing-box .srs rules
         run: |
           curl -sL "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/direct-list.txt" | sed -e 's/full://g' -e '/:/d' > lists/china_list.txt
           curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv4.txt" -o lists/china_ip4.txt
@@ -138,16 +129,12 @@ jobs:
             fi
           done
 
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs" -o "mrs/geoip-cn.mrs" || true
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs" -o "mrs/geosite-cn.mrs" || true
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs" -o "mrs/geosite-geolocation-!cn.mrs" || true
-
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add srs/ mrs/ lists/
+          git add srs/ lists/
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update rules $(date -u +'%Y-%m-%d')"
+            git commit -m "chore: update .srs rules $(date -u +'%Y-%m-%d')"
             git push
           fi
