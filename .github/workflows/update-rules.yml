@@ -90,7 +90,19 @@ jobs:
                       val = line.lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
                           suffixes.add(val)
-              return sorted(domains), sorted(suffixes)
+
+              # Remove redundant subdomains whose parent domain is already in suffixes
+              pruned_suffixes = set()
+              for s in suffixes:
+                  parts = s.split('.')
+                  has_parent = any('.'.join(parts[i:]) in suffixes for i in range(1, len(parts) - 1))
+                  if not has_parent:
+                      pruned_suffixes.add(s)
+              pruned_domains = {
+                  d for d in domains
+                  if d not in pruned_suffixes and not any('.'.join(d.split('.')[i:]) in pruned_suffixes for i in range(1, len(d.split('.')) - 1))
+              }
+              return sorted(pruned_domains), sorted(pruned_suffixes)
 
           sources = {
               'ai': {
@@ -127,6 +139,7 @@ jobs:
               'adblock': {
                   'local': 'rules/adblock_extra.txt',
                   'upstream': [
+                      'https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt',
                       'https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt',
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
                       'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules_domainset.txt',
