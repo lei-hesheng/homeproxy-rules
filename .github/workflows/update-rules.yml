@@ -23,12 +23,13 @@ jobs:
       - name: Download sing-box and mihomo
         run: |
           mkdir -p /tmp/tools
-          SB_URL=$(curl -s https://api.github.com/repos/SagerNet/sing-box/releases/latest | jq -r '.assets[] | select(.name | test("linux-amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)
+          AUTH="Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}"
+          SB_URL=$(curl -s -H "$AUTH" https://api.github.com/repos/SagerNet/sing-box/releases/latest | jq -r '.assets[] | select(.name | test("linux-amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)
           curl -sL "$SB_URL" -o /tmp/tools/sing-box.tar.gz
           tar -xzf /tmp/tools/sing-box.tar.gz -C /tmp/tools --strip-components=1
           chmod +x /tmp/tools/sing-box
 
-          MH_URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r '.assets[] | select(.name | test("mihomo-linux-amd64-v.*\\.gz$")) | select(.name | test("compatible|go120") | not) | .browser_download_url' | head -n1)
+          MH_URL=$(curl -s -H "$AUTH" https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r '.assets[] | select(.name | test("mihomo-linux-amd64-v.*\\.gz$")) | select(.name | test("compatible|go120") | not) | .browser_download_url' | head -n1)
           curl -sL "$MH_URL" -o /tmp/tools/mihomo.gz
           gunzip -f /tmp/tools/mihomo.gz
           chmod +x /tmp/tools/mihomo
