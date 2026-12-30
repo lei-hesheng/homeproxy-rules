@@ -1,0 +1,82 @@
+name: Update Rules
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'rules/**'
+      - '.github/workflows/update-rules.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download sing-box and mihomo
+        run: |
+          mkdir -p /tmp/tools
+          SB_URL=$(curl -s https://api.github.com/repos/SagerNet/sing-box/releases/latest | jq -r '.assets[] | select(.name | test("linux-amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)
+          curl -sL "$SB_URL" -o /tmp/tools/sing-box.tar.gz
+          tar -xzf /tmp/tools/sing-box.tar.gz -C /tmp/tools --strip-components=1
+          chmod +x /tmp/tools/sing-box
+
+          MH_URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r '.assets[] | select(.name | test("mihomo-linux-amd64-v.*\\.gz$")) | select(.name | test("compatible|go120") | not) | .browser_download_url' | head -n1)
+          curl -sL "$MH_URL" -o /tmp/tools/mihomo.gz
+          gunzip -f /tmp/tools/mihomo.gz
+          chmod +x /tmp/tools/mihomo
+
+      - name: Compile custom .srs and .mrs rules
+        run: |
+          mkdir -p srs mrs lists
+          cp rules/proxy_extra.txt lists/proxy_list.txt
+          cp rules/direct_extra.txt lists/direct_list.txt
+
+          for name in ai proxy_extra direct_extra; do
+            python3 -c "
+          import json
+          domains = [l.strip() for l in open('rules/${name}.txt') if l.strip() and not l.startswith('#')]
+          print(json.dumps({'version': 2, 'rules': [{'domain_suffix': domains}]}))
+          " > /tmp/${name}.json
+            /tmp/tools/sing-box rule-set compile /tmp/${name}.json -o srs/${name}.srs
+
+            sed 's/^/+./' rules/${name}.txt > /tmp/${name}.mrs.txt
+            /tmp/tools/mihomo convert-ruleset domain text /tmp/${name}.mrs.txt mrs/${name}.mrs
+          done
+
+      - name: Sync upstream China and iOS-Stash rules
+        run: |
+          curl -sL "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/direct-list.txt" | sed -e 's/full://g' -e '/:/d' > lists/china_list.txt
+          curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv4.txt" -o lists/china_ip4.txt
+          curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv6.txt" -o lists/china_ip6.txt
+
+          # Upstream .srs (sing-box)
+          for f in geoip-cn.srs geosite-cn.srs geosite-geolocation-\!cn.srs geosite-openai.srs geosite-anthropic.srs geosite-telegram.srs geosite-github.srs geosite-youtube.srs geosite-netflix.srs; do
+            if [[ "$f" == geoip-* ]]; then
+              curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/${f#geoip-}" -o "srs/$f" || true
+            else
+              curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/${f#geosite-}" -o "srs/$f" || true
+            fi
+          done
+
+          # Upstream .mrs (mihomo / iOS Stash)
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs" -o "mrs/geoip-cn.mrs" || true
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs" -o "mrs/geosite-cn.mrs" || true
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs" -o "mrs/geosite-geolocation-!cn.mrs" || true
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add srs/ mrs/ lists/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update rules $(date -u +'%Y-%m-%d')"
+            git push
+          fi

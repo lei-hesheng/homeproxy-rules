@@ -1,0 +1,11 @@
+icloud.com
+icloud.com.cn
+icloud-content.com
+apple.com.cn
+mzstatic.com
+cdn-apple.com
+itunes.apple.com
+apps.apple.com
+push.apple.com
+msftconnecttest.com
+msftncsi.com
