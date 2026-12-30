@@ -22,3 +22,14 @@ telemetry.microsoft.com
 choice.microsoft.com
 a-0001.a-msedge.net
 adnxs.com
+httpdns.alicdn.com
+httpdns.baidubce.com
+httpdns.n.netease.com
+httpdns.bilivideo.com
+httpdns.meituan.com
+httpdns.volcengineapi.com
+httpdns.push.oppomobile.com
+httpdns.vivo.com.cn
+httpdns.kg.qq.com
+hdns.ksyun.com
+lofter.httpdns.c.163.com
