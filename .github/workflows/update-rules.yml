@@ -33,7 +33,19 @@ jobs:
         run: |
           mkdir -p srs lists
           python3 - << 'PY'
-          import json, urllib.request
+          import json, re, sys, urllib.request
+
+          DOMAIN_RE = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+')
+          IPV4_RE = re.compile(r'\d+(?:\.\d+){3}')
+          PROTECTED_CORE = {
+              'baidu.com', 'qq.com', 'taobao.com', 'jd.com',
+              'apple.com', 'icloud.com', 'microsoft.com', 'google.com',
+              'gstatic.com', 'googleapis.com', 'github.com', 'jsdelivr.net',
+              'openai.com', 'chatgpt.com', 'anthropic.com', 'claude.ai',
+          }
+
+          def is_valid_domain(d):
+              return bool(d and len(d) >= 4 and DOMAIN_RE.fullmatch(d) and not IPV4_RE.fullmatch(d))
 
           def fetch_lines(url):
               try:
@@ -44,20 +56,36 @@ jobs:
                   print(f"Warn: failed to fetch {url}: {e}")
                   return []
 
-          def parse_domains(lines):
+          def parse_domains(lines, is_adblock=False):
               domains, suffixes = set(), set()
               for raw in lines:
                   line = raw.strip()
-                  if not line or line.startswith('#') or line.startswith(';'):
+                  if not line or line.startswith(('#', ';', '!')) or line.startswith(('regexp:', 'keyword:')):
                       continue
                   if line.startswith('DOMAIN-SUFFIX,'):
-                      suffixes.add(line.split(',')[1].strip().lower())
+                      val = line.split(',', 2)[1].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
                   elif line.startswith('DOMAIN,'):
-                      domains.add(line.split(',')[1].strip().lower())
+                      val = line.split(',', 2)[1].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          domains.add(val)
+                  elif line.startswith('full:'):
+                      val = line[5:].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          domains.add(val)
                   elif line.startswith('+.'):
-                      suffixes.add(line[2:].strip().lower())
-                  elif ',' not in line and '/' not in line and ':' not in line:
-                      suffixes.add(line.lower())
+                      val = line[2:].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
+                  elif line.startswith('.'):
+                      val = line[1:].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
+                  elif not any(c in line for c in (',', '/', ':', ' ', '\t')):
+                      val = line.lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
               return sorted(domains), sorted(suffixes)
 
           sources = {
@@ -97,15 +125,20 @@ jobs:
                   'upstream': [
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
                       'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules_domainset.txt',
+                      'https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/reject-list.txt',
                   ],
               },
           }
 
           for name, cfg in sources.items():
+              is_adblock = (name == 'adblock')
               lines = open(cfg['local'], encoding='utf-8').read().splitlines() if cfg['local'] else []
               for u in cfg['upstream']:
                   lines.extend(fetch_lines(u))
-              domains, suffixes = parse_domains(lines)
+              domains, suffixes = parse_domains(lines, is_adblock=is_adblock)
+              if is_adblock and (len(domains) + len(suffixes) <= 30000):
+                  print(f"ERROR: adblock rule count too low ({len(domains) + len(suffixes)}), aborting!", file=sys.stderr)
+                  sys.exit(1)
               rule = {}
               if domains:
                   rule['domain'] = domains
@@ -144,4 +177,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "chore: update .srs rules $(date -u +'%Y-%m-%d')"
             git push
+            for f in ai.srs proxy_extra.srs direct_extra.srs adblock.srs; do
+              curl -s "https://purge.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/$f" || true
+            done
           fi
