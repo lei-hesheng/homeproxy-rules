@@ -60,9 +60,13 @@ jobs:
               domains, suffixes = set(), set()
               for raw in lines:
                   line = raw.strip()
-                  if not line or line.startswith(('#', ';', '!')) or line.startswith(('regexp:', 'keyword:')):
+                  if not line or line.startswith(('#', ';', '!', '@@')) or line.startswith(('regexp:', 'keyword:')):
                       continue
-                  if line.startswith('DOMAIN-SUFFIX,'):
+                  if line.startswith('||') and line.endswith('^'):
+                      val = line[2:-1].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
+                  elif line.startswith('DOMAIN-SUFFIX,'):
                       val = line.split(',', 2)[1].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
                           suffixes.add(val)
@@ -123,6 +127,7 @@ jobs:
               'adblock': {
                   'local': 'rules/adblock_extra.txt',
                   'upstream': [
+                      'https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt',
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
                       'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules_domainset.txt',
                       'https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/reject-list.txt',
