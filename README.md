@@ -1,4 +1,4 @@
-# Router Rules（HomeProxy / sing-box 高速二进制规则集）
+# HomeProxy Rules（sing-box 高速二进制规则集）
 
 专为 **ImmortalWrt / OpenWrt (HomeProxy / sing-box)** 打造的自动化分流与去广告规则仓库。每日通过 GitHub Actions 从**一手权威上游**直接抓取最新规则，经父子域名剪枝、IP-CIDR 折叠合并与白名单防误杀处理后，编译为 **`sing-box` 原生 `.srs` 二进制规则集**，配合 CDN 实现路由器毫秒级加载与无人值守热更新。
 
@@ -18,7 +18,7 @@
 
 路由器可直接订阅以下 CDN 地址（推荐 `testingcf.jsdelivr.net`）：
 
-`https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`
+`https://testingcf.jsdelivr.net/gh/lei-hesheng/homeproxy-rules@main/srs/<文件名>`
 
 | 规则文件 | 用途说明 | 融合上游来源 |
 | :--- | :--- | :--- |
@@ -35,7 +35,7 @@
 ## 目录结构
 
 ```text
-router-rules/
+homeproxy-rules/
 ├── .github/workflows/
 │   └── update-rules.yml   # GitHub Actions 自动抓取、去重、编译与发布工作流
 ├── rules/                 # 本地补充规则源文件（支持 # 注释，推送即触发重编）
