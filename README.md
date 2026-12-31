@@ -9,9 +9,9 @@
 | 文件 | 用途 | 融合上游来源 |
 | :--- | :--- | :--- |
 | `srs/adblock.srs` | 浏览器与手机 App 去广告 | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
-| `srs/ai.srs` | AI 服务专线分流 | `blackmatrix7/ios_rule_script`（OpenAI / Claude / Gemini / Copilot）+ `rules/ai.txt` |
-| `srs/proxy_extra.srs` | 境外常用平台与流媒体 | `blackmatrix7/ios_rule_script`（Telegram / GitHub / YouTube / Netflix / Disney+ / Spotify / TikTok）+ `rules/proxy_extra.txt` |
-| `srs/direct_extra.srs` | 国内加速 CDN 与苹果/微软直连 | `blackmatrix7/ios_rule_script`（Apple / iCloud）+ `rules/direct_extra.txt` |
+| `srs/ai.srs` | AI 服务专线分流 | `v2fly/domain-list-community`（category-ai-!cn / OpenAI / Anthropic / Gemini / xAI / Perplexity / Cursor / HuggingFace）+ `rules/ai.txt` |
+| `srs/proxy_extra.srs` | 境外常用平台与流媒体 | `v2fly/domain-list-community`（Google / YouTube / GitHub / Telegram / 流媒体 / Meta 等）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
+| `srs/direct_extra.srs` | 国内加速 CDN 与苹果/微软直连 | `v2fly/domain-list-community`（Apple / iCloud / GoogleCN / 哔哩哔哩 / 网易 / 腾讯 / 阿里 / 字节）+ `rules/direct_extra.txt` |
 | `srs/geosite-cn.srs` / `srs/geoip-cn.srs` / `srs/geosite-geolocation-!cn.srs` | 大陆域名、IP 与境外域名库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
 
 ## 目录说明
