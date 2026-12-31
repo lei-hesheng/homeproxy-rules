@@ -1,7 +1,9 @@
+# 自动抓取上游规则并编译为 sing-box 原生 .srs 二进制规则集
 name: Update Rules
 
 on:
   schedule:
+    # 每日 UTC 17:00（北京时间次日 01:00）定时自动更新
     - cron: '0 17 * * *'
   workflow_dispatch:
   push:
@@ -13,6 +15,7 @@ on:
 permissions:
   contents: write
 
+# 同一时间只允许一个更新任务运行，避免并发推送冲突
 concurrency:
   group: update-rules
   cancel-in-progress: false

@@ -1,19 +1,59 @@
-# Router Rules（HomeProxy / sing-box 二进制规则集）
+# Router Rules（HomeProxy / sing-box 高速二进制规则集）
 
-本项目通过 GitHub Actions 每日自动抓取开源上游规则，融合去重并编译为 **`sing-box` 原生高速 `.srs` 二进制规则集**，供路由器 HomeProxy 远程订阅热更新使用。
+专为 **ImmortalWrt / OpenWrt (HomeProxy / sing-box)** 打造的自动化分流与去广告规则仓库。每日通过 GitHub Actions 从**一手权威上游**直接抓取最新规则，经父子域名剪枝、IP-CIDR 折叠合并与白名单防误杀处理后，编译为 **`sing-box` 原生 `.srs` 二进制规则集**，配合 CDN 实现路由器毫秒级加载与无人值守热更新。
 
-## 自动更新时间表
-- **每日 01:00（北京时间 / 17:00 UTC）**：自动拉取上游最新规则 → 父子域名融合剪枝去重 → `sing-box rule-set compile` 编译 `.srs` → 推送至 `main` 并刷新 jsDelivr CDN 缓存。
+---
 
-## 生成的 `.srs` 规则集（`srs/`）
-| 文件 | 用途 | 融合上游来源 |
+## 核心特性
+
+- **纯原生 `.srs` 二进制**：仅保留 `sing-box` 原生 `.srs` 规则集，内存占用低、路由匹配极快。
+- **一手直采上游**：直接对接 `v2fly/domain-list-community`、`MetaCubeX/meta-rules-dat`、`AWAvenue`、`AdGuard`、`anti-AD`、`AdRules`、`Loyalsoldier`，无中间二次转手冗余。
+- **智能去重与剪枝**：自动剥离冗余子域名（父域已存在时自动剪除子域）并折叠合并重叠 IPv4/IPv6 CIDR。
+- **核心域名防误杀保护**：内置 `PROTECTED_CORE` 保护列表与最小规则数阈值校验（低于 30,000 条自动中止发布），防止上游异常导致断网。
+- **自动更新与 CDN 刷新**：每日定时编译推送后自动触发 jsDelivr 缓存刷新，确保路由器拉取最新规则。
+
+---
+
+## 规则集清单（`srs/`）
+
+路由器可直接订阅以下 CDN 地址（推荐 `testingcf.jsdelivr.net`）：
+
+`https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`
+
+| 规则文件 | 用途说明 | 融合上游来源 |
 | :--- | :--- | :--- |
-| `srs/adblock.srs` | 浏览器与手机 App 去广告 | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
-| `srs/ai.srs` | AI 服务专线分流 | `v2fly/domain-list-community`（category-ai-!cn / OpenAI / Anthropic / Gemini / xAI / Perplexity / Cursor / HuggingFace）+ `rules/ai.txt` |
-| `srs/proxy_extra.srs` | 境外常用平台与流媒体 | `v2fly/domain-list-community`（Google / YouTube / GitHub / Telegram / 流媒体 / Meta 等）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
-| `srs/direct_extra.srs` | 国内加速 CDN 与苹果/微软直连 | `v2fly/domain-list-community`（Apple / iCloud / GoogleCN / 哔哩哔哩 / 网易 / 腾讯 / 阿里 / 字节）+ `rules/direct_extra.txt` |
-| `srs/geosite-cn.srs` / `srs/geoip-cn.srs` / `srs/geosite-geolocation-!cn.srs` | 大陆域名、IP 与境外域名库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `adblock.srs` | 浏览器与手机 App 去广告（含 HTTPDNS 拦截） | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
+| `ai.srs` | 境外 AI 服务专线分流（建议固定高纯净家宽节点） | `v2fly/domain-list-community`（`category-ai-!cn` / `openai` / `anthropic` / `google-gemini` / `xai` / `perplexity` / `cursor` / `huggingface`）+ `rules/ai.txt` |
+| `proxy_extra.srs` | 境外常用平台、流媒体与开发服务（含 Telegram IP-CIDR） | `v2fly/domain-list-community`（`google` / `youtube` / `github` / `telegram` / `netflix` / `disney` / `primevideo` / `hbo` / `spotify` / `tiktok` / `twitter` / `meta` / `discord` / `reddit` / `wikimedia` / `twitch` / `notion` / `figma` / `steam` / `paypal` / `pixiv` / `line` / `bahamut`）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
+| `direct_extra.srs` | 国内加速 CDN、国内主流应用与苹果/微软直连 | `v2fly/domain-list-community`（`apple` / `icloud` / `google-cn` / `bilibili` / `netease` / `tencent` / `alibaba` / `bytedance`）+ `rules/direct_extra.txt` |
+| `geosite-cn.srs` | 中国大陆域名总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `geoip-cn.srs` | 中国大陆 IPv4/IPv6 地址库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `geosite-geolocation-!cn.srs` | 境外非大陆域名兜底总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
 
-## 目录说明
-- `srs/`：编译后的 7 个核心 `.srs` 二进制规则集（路由器直接引用 `https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`）
-- `rules/`：对应的 4 个可人工维护补充域名源文件（`ai.txt`、`proxy_extra.txt`、`direct_extra.txt`、`adblock_extra.txt`，支持 `#` 注释，推送即触发重编）
+---
+
+## 目录结构
+
+```text
+router-rules/
+├── .github/workflows/
+│   └── update-rules.yml   # GitHub Actions 自动抓取、去重、编译与发布工作流
+├── rules/                 # 本地补充规则源文件（支持 # 注释，推送即触发重编）
+│   ├── adblock_extra.txt  # 补充广告与 HTTPDNS 拦截域名
+│   ├── ai.txt             # 补充 AI 工具与模型平台域名
+│   ├── direct_extra.txt   # 补充国内加速 CDN 与直连域名
+│   └── proxy_extra.txt    # 补充境外常用服务域名
+├── srs/                   # 编译产物目录（7 个 sing-box .srs 二进制规则集）
+└── README.md              # 仓库说明文档
+```
+
+---
+
+## 维护与更新机制
+
+1. **自动定时更新**：每日 **01:00（北京时间 / 17:00 UTC）** 自动执行构建任务。
+2. **自定义规则维护**：编辑 `rules/*.txt`（每行填写一个域名，支持 `#` 开头注释），推送到 `main` 分支后会自动触发重编并同步刷新 CDN。
+3. **分流建议**：
+   - `adblock.srs` 建议同时配置在 **DNS 拦截（NXDOMAIN）** 与 **流量路由拒绝** 中；
+   - `ai.srs` 建议路由至低风险、不跳 IP 的美国纯净住宅/家宽节点；
+   - 国内直连规则（`direct_extra.srs`、`geosite-cn.srs`、`geoip-cn.srs`）优先使用国内 DoH（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度。

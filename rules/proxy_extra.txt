@@ -1,3 +1,4 @@
+# 境外常用与流媒体补充规则（每行一个域名，编译时自动合并至 srs/proxy_extra.srs）
 openai.com
 chatgpt.com
 oaistatic.com

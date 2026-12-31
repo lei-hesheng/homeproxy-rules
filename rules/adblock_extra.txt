@@ -1,3 +1,4 @@
+# 去广告与 HTTPDNS 拦截补充规则（每行一个域名，编译时自动合并至 srs/adblock.srs）
 ntp.msn.com
 ntp.msn.cn
 arc.msn.com
