@@ -57,3 +57,27 @@ homeproxy-rules/
    - `adblock.srs` 建议同时配置在 **DNS 拦截（NXDOMAIN）** 与 **流量路由拒绝** 中；
    - `ai.srs` 建议路由至低风险、不跳 IP 的美国纯净住宅/家宽节点；
    - 国内直连规则（`direct_extra.srs`、`geosite-cn.srs`、`geoip-cn.srs`）优先使用国内 DoH（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度。
+
+---
+
+## 致谢（上游开源项目）
+
+本项目规则集离不开以下优秀开源项目及社区维护者的长期贡献，在此一并致谢：
+
+- [SagerNet/sing-box](https://github.com/SagerNet/sing-box) — 提供高性能 `.srs` 二进制规则集编译工具链
+- [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — 提供权威的一手域名分类规则源
+- [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) — 提供 `sing` 格式 GeoIP / Geosite 规则集及 Telegram CIDR
+- [TG-Twilight/AWAvenue-Ads-Rule](https://github.com/TG-Twilight/AWAvenue-Ads-Rule) — 秋风去广告规则
+- [AdguardTeam/AdGuardSDNSFilter](https://github.com/AdguardTeam/AdGuardSDNSFilter) — AdGuard DNS 广告过滤规则
+- [privacy-protection-tools/anti-AD](https://github.com/privacy-protection-tools/anti-AD) — anti-AD 中文区去广告规则
+- [Cats-Team/AdRules](https://github.com/Cats-Team/AdRules) — AdRules 去广告规则集
+- [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) — `reject-list` 等基础规则数据
+
+---
+
+## 免责声明与法律风险提示
+
+- 本项目仅作为 **网络分流规则自动化整理与 `.srs` 二进制编译的技术示例**，仓库内不包含、亦不提供任何代理节点、服务器或网络接入服务。
+- 使用者在使用本项目规则集或依据本项目进行路由器配置时，须严格遵守所在国家及地区的全部法律法规，**严禁将本项目用于任何违法违规用途**。
+- 因使用、修改或传播本项目规则集所产生的一切直接或间接法律责任、网络风险及其他后果，**均由使用者本人自行承担**，项目作者及上游规则维护者概不承担任何责任。
+
