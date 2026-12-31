@@ -3,10 +3,16 @@ name: Build Custom RAX3000M Web U-Boot
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-uboot:
     runs-on: ubuntu-22.04
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -33,7 +39,6 @@ jobs:
           BH="uboot-mtk-20230718-09eda825/board/mediatek/common/boot_helper.c"
           sed -i 's/snprintf(cmd, sizeof(cmd), "bootm 0x%lx", data_load_addr);/snprintf(cmd, sizeof(cmd), "bootm 0x%lx#config-1#mt7981b-cmcc-rax3000m-emmc", data_load_addr);/' "$BH"
           grep -n "mt7981b-cmcc-rax3000m-emmc" "$BH"
-          tail -n 6 "$CFG"
 
       - name: Build FIP
         run: |
@@ -41,9 +46,11 @@ jobs:
           SOC=mt7981 BOARD=cmcc_rax3000m-emmc ./build.sh
           ls -lh output/
 
-      - name: Upload FIP artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: rax3000m-emmc-uboot-192.168.11.1-v2
-          path: /tmp/bl-mt798x/output/*fip*
-          if-no-files-found: error
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete uboot-192-168-11-1 -y || true
+          gh release create uboot-192-168-11-1 /tmp/bl-mt798x/output/*fip* \
+            --title "Custom RAX3000M eMMC Web U-Boot (192.168.11.1)" \
+            --notes "Built from hanwckf/bl-mt798x with IP=192.168.11.1 and ImmortalWrt 25.12 FIT overlay boot support."
