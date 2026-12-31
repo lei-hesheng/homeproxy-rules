@@ -50,6 +50,8 @@ jobs:
               'gstatic.com', 'googleapis.com', 'github.com', 'raw.githubusercontent.com',
               'jsdelivr.net', 'cdn.jsdelivr.net', 'testingcf.jsdelivr.net',
               'openai.com', 'chatgpt.com', 'anthropic.com', 'claude.ai',
+              'challenges.cloudflare.com', 'turnstile.com', 'hcaptcha.com', 'recaptcha.net',
+              'paypal.com', 'stripe.com',
           }
           V2FLY_BASE = 'https://raw.githubusercontent.com/v2fly/domain-list-community/master/data'
 

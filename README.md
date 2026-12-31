@@ -53,10 +53,11 @@ homeproxy-rules/
 
 1. **自动定时更新**：每日 **01:00（北京时间 / 17:00 UTC）** 自动执行构建任务。
 2. **自定义规则维护**：编辑 `rules/*.txt`（每行填写一个域名，支持 `#` 开头注释），推送到 `main` 分支后会自动触发重编并同步刷新 CDN。
-3. **分流建议**：
-   - `adblock.srs` 建议同时配置在 **DNS 拦截（NXDOMAIN）** 与 **流量路由拒绝** 中；
+3. **分流建议（ImmortalWrt 25.12 / `sing-box 1.12+` 官方规范）**：
+   - `adblock.srs` 建议同时配置在 **DNS 拦截（`action: reject`）** 与 **流量路由拒绝（`action: reject`）** 中（`sing-box 1.12+` 不再使用旧版 `block-out`）；
    - `ai.srs` 建议路由至低风险、不跳 IP 的美国纯净住宅/家宽节点；
-   - 国内直连规则（`direct_extra.srs`、`geosite-cn.srs`、`geoip-cn.srs`）优先使用国内 DoH（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度。
+   - 国内直连规则（`direct_extra.srs`、`geosite-cn.srs`、`geoip-cn.srs`）优先使用新版 `type: https`（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度；
+   - HomeProxy 若需代理全部端口，UCI `homeproxy.config.routing_port` 应保持未设置/留空，勿填 `all`（避免 `fw4` 生成无效 `elements = { all }`）。
 
 ---
 
