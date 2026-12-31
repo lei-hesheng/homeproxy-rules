@@ -33,7 +33,7 @@ jobs:
           tar -xzf /tmp/tools/sing-box.tar.gz -C /tmp/tools --strip-components=1
           chmod +x /tmp/tools/sing-box
 
-      - name: Fetch upstream iOS-Stash & AdBlock configs, merge, and compile .srs
+      - name: Fetch direct upstream rules, merge, and compile .srs
         run: |
           mkdir -p srs
           python3 - << 'PY'
@@ -48,26 +48,65 @@ jobs:
               'jsdelivr.net', 'cdn.jsdelivr.net', 'testingcf.jsdelivr.net',
               'openai.com', 'chatgpt.com', 'anthropic.com', 'claude.ai',
           }
+          V2FLY_BASE = 'https://raw.githubusercontent.com/v2fly/domain-list-community/master/data'
 
           def is_valid_domain(d):
               return bool(d and len(d) >= 4 and DOMAIN_RE.fullmatch(d) and not IPV4_RE.fullmatch(d))
 
-          def fetch_lines(url):
+          def fetch_text(url):
               try:
                   req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
                   with urllib.request.urlopen(req, timeout=20) as r:
-                      return r.read().decode('utf-8', errors='ignore').splitlines()
+                      return r.read().decode('utf-8', errors='ignore')
               except Exception as e:
                   print(f"Warn: failed to fetch {url}: {e}")
+                  return ""
+
+          def fetch_v2fly(name, depth=0, visited=None):
+              if visited is None:
+                  visited = set()
+              if depth > 2 or name in visited:
+                  return []
+              visited.add(name)
+              lines = []
+              for raw in fetch_text(f'{V2FLY_BASE}/{name}').splitlines():
+                  s = raw.strip()
+                  if not s or s.startswith('#'):
+                      continue
+                  if s.startswith('include:'):
+                      inc = s.split(':', 1)[1].split()[0].strip()
+                      if inc:
+                          lines.extend(fetch_v2fly(inc, depth + 1, visited))
+                  else:
+                      lines.append(s)
+              return lines
+
+          def fetch_json_cidrs(url):
+              txt = fetch_text(url)
+              if not txt:
+                  return []
+              try:
+                  data = json.loads(txt)
+                  out = []
+                  for rule in data.get('rules', []):
+                      out.extend(rule.get('ip_cidr', []))
+                  return out
+              except Exception as e:
+                  print(f"Warn: failed to parse json {url}: {e}")
                   return []
 
-          def parse_rules(lines, is_adblock=False, include_ip=True):
-              domains, suffixes, cidrs = set(), set(), set()
+          def parse_rules(lines, is_adblock=False, extra_cidrs=None):
+              domains, suffixes, cidrs = set(), set(), set(extra_cidrs or [])
               for raw in lines:
                   line = raw.strip()
                   if not line or line.startswith(('#', ';', '!', '@@', 'payload:')) or line.startswith(('regexp:', 'keyword:')):
                       continue
-                  # Support Clash/Stash YAML list items: - 'DOMAIN-SUFFIX,example.com' or - DOMAIN-SUFFIX,example.com
+                  # Skip @ads entries in non-adblock lists
+                  if not is_adblock and ' @ads' in line:
+                      continue
+                  # Strip v2fly trailing attributes like @cn, @!cn
+                  if ' @' in line:
+                      line = line.split(' @', 1)[0].strip()
                   if line.startswith('- '):
                       line = line[2:].strip().strip("'\"")
 
@@ -83,14 +122,10 @@ jobs:
                       val = line.split(',', 2)[1].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
                           domains.add(val)
-                  elif line.startswith(('IP-CIDR,', 'IP-CIDR6,')) and include_ip and not is_adblock:
-                      val = line.split(',', 2)[1].strip()
-                      try:
-                          net = ipaddress.ip_network(val, strict=False)
-                          if not net.is_private and not net.is_loopback and not net.is_link_local and not net.is_multicast:
-                              cidrs.add(str(net))
-                      except ValueError:
-                          pass
+                  elif line.startswith('domain:'):
+                      val = line[7:].strip().lower()
+                      if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
+                          suffixes.add(val)
                   elif line.startswith('full:'):
                       val = line[5:].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
@@ -108,7 +143,6 @@ jobs:
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
                           suffixes.add(val)
 
-              # Remove redundant subdomains whose parent domain is already in suffixes
               pruned_suffixes = set()
               for s in suffixes:
                   parts = s.split('.')
@@ -120,98 +154,69 @@ jobs:
                   if d not in pruned_suffixes and not any('.'.join(d.split('.')[i:]) in pruned_suffixes for i in range(1, len(d.split('.')) - 1))
               }
 
-              # Collapse overlapping IP CIDRs
-              v4_nets = [ipaddress.ip_network(c) for c in cidrs if ':' not in c]
-              v6_nets = [ipaddress.ip_network(c) for c in cidrs if ':' in c]
-              merged_cidrs = [str(n) for n in ipaddress.collapse_addresses(v4_nets)] + [str(n) for n in ipaddress.collapse_addresses(v6_nets)]
-
+              valid_v4, valid_v6 = [], []
+              for c in cidrs:
+                  try:
+                      net = ipaddress.ip_network(c.strip(), strict=False)
+                      if not net.is_private and not net.is_loopback and not net.is_link_local and not net.is_multicast:
+                          (valid_v6 if net.version == 6 else valid_v4).append(net)
+                  except ValueError:
+                      pass
+              merged_cidrs = [str(n) for n in ipaddress.collapse_addresses(valid_v4)] + [str(n) for n in ipaddress.collapse_addresses(valid_v6)]
               return sorted(pruned_domains), sorted(pruned_suffixes), merged_cidrs
 
-          STASH = 'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash'
           sources = {
               'ai': {
                   'local': 'rules/ai.txt',
-                  'include_ip': False,
-                  'upstream': [
-                      f'{STASH}/OpenAI/OpenAI.list',
-                      f'{STASH}/Claude/Claude.list',
-                      f'{STASH}/Gemini/Gemini.list',
-                      f'{STASH}/Copilot/Copilot.list',
-                      f'{STASH}/BardAI/BardAI.list',
-                  ],
+                  'v2fly': ['category-ai-!cn', 'openai', 'anthropic', 'google-gemini', 'xai', 'perplexity', 'cursor', 'huggingface'],
+                  'upstream': [],
+                  'json_cidrs': [],
               },
               'proxy_extra': {
                   'local': 'rules/proxy_extra.txt',
-                  'include_ip': True,
-                  'upstream': [
-                      f'{STASH}/OpenAI/OpenAI.list',
-                      f'{STASH}/Claude/Claude.list',
-                      f'{STASH}/Gemini/Gemini.list',
-                      f'{STASH}/Copilot/Copilot.list',
-                      f'{STASH}/Google/Google.list',
-                      f'{STASH}/Telegram/Telegram.list',
-                      f'{STASH}/GitHub/GitHub.list',
-                      f'{STASH}/YouTube/YouTube.list',
-                      f'{STASH}/Netflix/Netflix.list',
-                      f'{STASH}/Disney/Disney.list',
-                      f'{STASH}/PrimeVideo/PrimeVideo.list',
-                      f'{STASH}/HBO/HBO.list',
-                      f'{STASH}/Spotify/Spotify.list',
-                      f'{STASH}/TikTok/TikTok.list',
-                      f'{STASH}/Twitter/Twitter.list',
-                      f'{STASH}/Facebook/Facebook.list',
-                      f'{STASH}/Instagram/Instagram.list',
-                      f'{STASH}/WhatsApp/WhatsApp.list',
-                      f'{STASH}/Discord/Discord.list',
-                      f'{STASH}/Reddit/Reddit.list',
-                      f'{STASH}/Wikipedia/Wikipedia.list',
-                      f'{STASH}/Twitch/Twitch.list',
-                      f'{STASH}/Notion/Notion.list',
-                      f'{STASH}/Figma/Figma.list',
-                      f'{STASH}/Steam/Steam.list',
-                      f'{STASH}/PayPal/PayPal.list',
-                      f'{STASH}/Pixiv/Pixiv.list',
-                      f'{STASH}/Line/Line.list',
-                      f'{STASH}/Bahamut/Bahamut.list',
+                  'v2fly': [
+                      'category-ai-!cn', 'google', 'youtube', 'github', 'telegram',
+                      'netflix', 'disney', 'primevideo', 'hbo', 'spotify', 'tiktok',
+                      'twitter', 'meta', 'discord', 'reddit', 'wikimedia', 'twitch',
+                      'notion', 'figma', 'steam', 'paypal', 'pixiv', 'line', 'bahamut',
+                  ],
+                  'upstream': [],
+                  'json_cidrs': [
+                      'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/telegram.json',
                   ],
               },
               'direct_extra': {
                   'local': 'rules/direct_extra.txt',
-                  'include_ip': False,
-                  'upstream': [
-                      f'{STASH}/Apple/Apple.list',
-                      f'{STASH}/AppleID/AppleID.list',
-                      f'{STASH}/AppStore/AppStore.list',
-                      f'{STASH}/TestFlight/TestFlight.list',
-                      f'{STASH}/iCloud/iCloud.list',
-                      f'{STASH}/GoogleCN/GoogleCN.list',
-                      f'{STASH}/ChinaMedia/ChinaMedia.list',
-                      f'{STASH}/BiliBili/BiliBili.list',
-                      f'{STASH}/WeChat/WeChat.list',
-                      f'{STASH}/NetEaseMusic/NetEaseMusic.list',
-                      f'{STASH}/SteamCN/SteamCN.list',
-                  ],
+                  'v2fly': ['apple', 'icloud', 'google-cn', 'bilibili', 'netease', 'tencent', 'alibaba', 'bytedance'],
+                  'upstream': [],
+                  'json_cidrs': [],
               },
               'adblock': {
                   'local': 'rules/adblock_extra.txt',
-                  'include_ip': False,
+                  'v2fly': [],
                   'upstream': [
-                      f'{STASH}/AdvertisingLite/AdvertisingLite.list',
                       'https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt',
                       'https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt',
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
                       'https://raw.githubusercontent.com/Cats-Team/AdRules/main/adrules_domainset.txt',
                       'https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/reject-list.txt',
                   ],
+                  'json_cidrs': [],
               },
           }
 
           for name, cfg in sources.items():
               is_adblock = (name == 'adblock')
               lines = open(cfg['local'], encoding='utf-8').read().splitlines() if cfg['local'] else []
+              for v in cfg['v2fly']:
+                  lines.extend(fetch_v2fly(v))
               for u in cfg['upstream']:
-                  lines.extend(fetch_lines(u))
-              domains, suffixes, cidrs = parse_rules(lines, is_adblock=is_adblock, include_ip=cfg['include_ip'])
+                  lines.extend(fetch_text(u).splitlines())
+              extra_cidrs = []
+              for j in cfg['json_cidrs']:
+                  extra_cidrs.extend(fetch_json_cidrs(j))
+
+              domains, suffixes, cidrs = parse_rules(lines, is_adblock=is_adblock, extra_cidrs=extra_cidrs)
               if is_adblock and (len(domains) + len(suffixes) <= 30000):
                   print(f"ERROR: adblock rule count too low ({len(domains) + len(suffixes)}), aborting!", file=sys.stderr)
                   sys.exit(1)
