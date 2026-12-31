@@ -15,6 +15,5 @@
 | `srs/geosite-cn.srs` / `srs/geoip-cn.srs` / `srs/geosite-geolocation-!cn.srs` | 大陆域名、IP 与境外域名库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
 
 ## 目录说明
-- `srs/`：编译后的 `.srs` 二进制规则集（路由器直接引用 `https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`）
-- `rules/`：可人工维护的补充域名源列表（支持 `#` 注释，推送即触发重编）
-- `lists/`：同步保留的纯文本对照列表（`china_list.txt`、`china_ip4.txt`、`china_ip6.txt` 等）
+- `srs/`：编译后的 7 个核心 `.srs` 二进制规则集（路由器直接引用 `https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`）
+- `rules/`：对应的 4 个可人工维护补充域名源文件（`ai.txt`、`proxy_extra.txt`、`direct_extra.txt`、`adblock_extra.txt`，支持 `#` 注释，推送即触发重编）

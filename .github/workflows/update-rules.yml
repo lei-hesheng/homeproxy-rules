@@ -35,7 +35,7 @@ jobs:
 
       - name: Fetch upstream configs, merge, and compile .srs
         run: |
-          mkdir -p srs lists
+          mkdir -p srs
           python3 - << 'PY'
           import json, re, sys, urllib.request
 
@@ -179,31 +179,21 @@ jobs:
               print(f'{name}: {len(domains)} exact domains, {len(suffixes)} suffixes')
           PY
 
-          cp rules/proxy_extra.txt lists/proxy_list.txt
-          cp rules/direct_extra.txt lists/direct_list.txt
           for name in ai proxy_extra direct_extra adblock; do
             /tmp/tools/sing-box rule-set compile /tmp/${name}.json -o srs/${name}.srs
           done
 
-      - name: Sync upstream China and sing-box .srs rules
+      - name: Sync upstream China and non-CN sing-box .srs rules
         run: |
-          curl -sL "https://raw.githubusercontent.com/Loyalsoldier/v2ray-rules-dat/release/direct-list.txt" | sed -e 's/full://g' -e '/:/d' > lists/china_list.txt
-          curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv4.txt" -o lists/china_ip4.txt
-          curl -sL "https://raw.githubusercontent.com/1715173329/IPCIDR-CHINA/master/ipv6.txt" -o lists/china_ip6.txt
-
-          for f in geoip-cn.srs geosite-cn.srs geosite-geolocation-\!cn.srs geosite-openai.srs geosite-anthropic.srs geosite-telegram.srs geosite-github.srs geosite-youtube.srs geosite-netflix.srs; do
-            if [[ "$f" == geoip-* ]]; then
-              curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/${f#geoip-}" -o "srs/$f" || true
-            else
-              curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/${f#geosite-}" -o "srs/$f" || true
-            fi
-          done
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs" -o "srs/geoip-cn.srs"
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs" -o "srs/geosite-cn.srs"
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/geolocation-!cn.srs" -o "srs/geosite-geolocation-!cn.srs"
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add srs/ lists/
+          git add srs/
           if ! git diff --cached --quiet; then
             git commit -m "chore: update .srs rules $(date -u +'%Y-%m-%d')"
             git pull --rebase --autostash origin main
