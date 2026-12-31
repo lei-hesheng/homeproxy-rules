@@ -18,13 +18,22 @@ jobs:
         run: |
           git clone --depth=1 https://github.com/hanwckf/bl-mt798x.git /tmp/bl-mt798x
 
-      - name: Patch U-Boot IP to 192.168.11.1
+      - name: Patch U-Boot IP to 192.168.11.1 and ImmortalWrt 25.12 FIT overlay boot
         run: |
           cd /tmp/bl-mt798x
           CFG="uboot-mtk-20230718-09eda825/configs/mt7981_cmcc_rax3000m-emmc_defconfig"
           sed -i 's/CONFIG_IPADDR="192.168.1.1"/CONFIG_IPADDR="192.168.11.1"/' "$CFG"
           sed -i 's/CONFIG_SERVERIP="192.168.1.2"/CONFIG_SERVERIP="192.168.11.2"/' "$CFG"
-          grep -E 'CONFIG_IPADDR|CONFIG_SERVERIP|CONFIG_MTK_WEB_FAILSAFE' "$CFG"
+          cat << 'EOF' >> "$CFG"
+          CONFIG_OF_LIBFDT_OVERLAY=y
+          CONFIG_USE_BOOTARGS=y
+          CONFIG_BOOTARGS="root=/dev/fit0 rootwait"
+          EOF
+
+          BH="uboot-mtk-20230718-09eda825/board/mediatek/common/boot_helper.c"
+          sed -i 's/snprintf(cmd, sizeof(cmd), "bootm 0x%lx", data_load_addr);/snprintf(cmd, sizeof(cmd), "bootm 0x%lx#config-1#mt7981b-cmcc-rax3000m-emmc", data_load_addr);/' "$BH"
+          grep -n "mt7981b-cmcc-rax3000m-emmc" "$BH"
+          tail -n 6 "$CFG"
 
       - name: Build FIP
         run: |
@@ -35,6 +44,6 @@ jobs:
       - name: Upload FIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rax3000m-emmc-uboot-192.168.11.1
+          name: rax3000m-emmc-uboot-192.168.11.1-v2
           path: /tmp/bl-mt798x/output/*fip*
           if-no-files-found: error
