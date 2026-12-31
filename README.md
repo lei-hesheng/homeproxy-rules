@@ -22,13 +22,13 @@
 
 | 规则文件 | 用途说明 | 融合上游来源 |
 | :--- | :--- | :--- |
-| `adblock.srs` | 浏览器与手机 App 去广告（含 HTTPDNS 拦截） | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
-| `ai.srs` | 境外 AI 服务专线分流（建议固定高纯净家宽节点） | `v2fly/domain-list-community`（`category-ai-!cn` / `openai` / `anthropic` / `google-gemini` / `xai` / `perplexity` / `cursor` / `huggingface`）+ `rules/ai.txt` |
-| `proxy_extra.srs` | 境外常用平台、流媒体与开发服务（含 Telegram IP-CIDR） | `v2fly/domain-list-community`（`google` / `youtube` / `github` / `telegram` / `netflix` / `disney` / `primevideo` / `hbo` / `spotify` / `tiktok` / `twitter` / `meta` / `discord` / `reddit` / `wikimedia` / `twitch` / `notion` / `figma` / `steam` / `paypal` / `pixiv` / `line` / `bahamut`）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
-| `direct_extra.srs` | 国内加速 CDN、国内主流应用与苹果/微软直连 | `v2fly/domain-list-community`（`apple` / `icloud` / `google-cn` / `bilibili` / `netease` / `tencent` / `alibaba` / `bytedance`）+ `rules/direct_extra.txt` |
-| `geosite-cn.srs` | 中国大陆域名总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
-| `geoip-cn.srs` | 中国大陆 IPv4/IPv6 地址库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
-| `geosite-geolocation-!cn.srs` | 境外非大陆域名兜底总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `ads-block.srs` | 浏览器与手机 App 去广告（含 HTTPDNS 拦截） | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
+| `ai-services.srs` | 境外 AI 服务专线分流（建议固定高纯净家宽节点） | `v2fly/domain-list-community`（`category-ai-!cn` / `openai` / `anthropic` / `google-gemini` / `xai` / `perplexity` / `cursor` / `huggingface`）+ `rules/ai.txt` |
+| `global-proxy.srs` | 境外常用平台、流媒体与开发服务（含 Telegram IP-CIDR） | `v2fly/domain-list-community`（`google` / `youtube` / `github` / `telegram` / `netflix` / `disney` / `primevideo` / `hbo` / `spotify` / `tiktok` / `twitter` / `meta` / `discord` / `reddit` / `wikimedia` / `twitch` / `notion` / `figma` / `steam` / `paypal` / `pixiv` / `line` / `bahamut`）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
+| `china-direct.srs` | 国内加速 CDN、国内主流应用与苹果/微软直连 | `v2fly/domain-list-community`（`apple` / `icloud` / `google-cn` / `bilibili` / `netease` / `tencent` / `alibaba` / `bytedance`）+ `rules/direct_extra.txt` |
+| `china-domains.srs` | 中国大陆域名总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `china-ip.srs` | 中国大陆 IPv4/IPv6 地址库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+| `global-domains.srs` | 境外非大陆域名兜底总库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
 
 ---
 
@@ -54,9 +54,9 @@ homeproxy-rules/
 1. **自动定时更新**：每日 **01:00（北京时间 / 17:00 UTC）** 自动执行构建任务。
 2. **自定义规则维护**：编辑 `rules/*.txt`（每行填写一个域名，支持 `#` 开头注释），推送到 `main` 分支后会自动触发重编并同步刷新 CDN。
 3. **分流建议（ImmortalWrt 25.12 / `sing-box 1.12+` 官方规范）**：
-   - `adblock.srs` 建议同时配置在 **DNS 拦截（`action: reject`）** 与 **流量路由拒绝（`action: reject`）** 中（`sing-box 1.12+` 不再使用旧版 `block-out`）；
-   - `ai.srs` 建议路由至低风险、不跳 IP 的美国纯净住宅/家宽节点；
-   - 国内直连规则（`direct_extra.srs`、`geosite-cn.srs`、`geoip-cn.srs`）优先使用新版 `type: https`（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度；
+   - `ads-block.srs` 建议同时配置在 **DNS 拦截（`action: reject`）** 与 **流量路由拒绝（`action: reject`）** 中（`sing-box 1.12+` 不再使用旧版 `block-out`）；
+   - `ai-services.srs` 建议路由至低风险、不跳 IP 的美国纯净住宅/家宽节点；
+   - 国内直连规则（`china-direct.srs`、`china-domains.srs`、`china-ip.srs`）优先使用新版 `type: https`（如阿里 `223.5.5.5`）解析以保证 CDN 调度精度；
    - HomeProxy 若需代理全部端口，UCI `homeproxy.config.routing_port` 应保持未设置/留空，勿填 `all`（避免 `fw4` 生成无效 `elements = { all }`）。
 
 ---

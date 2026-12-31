@@ -171,13 +171,13 @@ jobs:
               return sorted(pruned_domains), sorted(pruned_suffixes), merged_cidrs
 
           sources = {
-              'ai': {
+              'ai-services': {
                   'local': 'rules/ai.txt',
                   'v2fly': ['category-ai-!cn', 'openai', 'anthropic', 'google-gemini', 'xai', 'perplexity', 'cursor', 'huggingface'],
                   'upstream': [],
                   'json_cidrs': [],
               },
-              'proxy_extra': {
+              'global-proxy': {
                   'local': 'rules/proxy_extra.txt',
                   'v2fly': [
                       'category-ai-!cn', 'google', 'youtube', 'github', 'telegram',
@@ -190,13 +190,13 @@ jobs:
                       'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/telegram.json',
                   ],
               },
-              'direct_extra': {
+              'china-direct': {
                   'local': 'rules/direct_extra.txt',
                   'v2fly': ['apple', 'icloud', 'google-cn', 'bilibili', 'netease', 'tencent', 'alibaba', 'bytedance'],
                   'upstream': [],
                   'json_cidrs': [],
               },
-              'adblock': {
+              'ads-block': {
                   'local': 'rules/adblock_extra.txt',
                   'v2fly': [],
                   'upstream': [
@@ -211,7 +211,7 @@ jobs:
           }
 
           for name, cfg in sources.items():
-              is_adblock = (name == 'adblock')
+              is_adblock = (name == 'ads-block')
               lines = open(cfg['local'], encoding='utf-8').read().splitlines() if cfg['local'] else []
               for v in cfg['v2fly']:
                   lines.extend(fetch_v2fly(v))
@@ -237,15 +237,15 @@ jobs:
               print(f'{name}: {len(domains)} domains, {len(suffixes)} suffixes, {len(cidrs)} cidrs')
           PY
 
-          for name in ai proxy_extra direct_extra adblock; do
+          for name in ai-services global-proxy china-direct ads-block; do
             /tmp/tools/sing-box rule-set compile /tmp/${name}.json -o srs/${name}.srs
           done
 
       - name: Sync upstream China and non-CN sing-box .srs rules
         run: |
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs" -o "srs/geoip-cn.srs"
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs" -o "srs/geosite-cn.srs"
-          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/geolocation-!cn.srs" -o "srs/geosite-geolocation-!cn.srs"
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs" -o "srs/china-ip.srs"
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs" -o "srs/china-domains.srs"
+          curl -sL "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/geolocation-!cn.srs" -o "srs/global-domains.srs"
 
       - name: Commit and push if changed
         run: |
@@ -256,7 +256,7 @@ jobs:
             git commit -m "chore: update .srs rules $(date -u +'%Y-%m-%d')"
             git pull --rebase --autostash origin main
             git push
-            for f in ai.srs proxy_extra.srs direct_extra.srs adblock.srs geoip-cn.srs geosite-cn.srs "geosite-geolocation-!cn.srs"; do
+            for f in ai-services.srs global-proxy.srs china-direct.srs ads-block.srs china-ip.srs china-domains.srs global-domains.srs; do
               curl -s "https://purge.jsdelivr.net/gh/lei-hesheng/homeproxy-rules@main/srs/$f" || true
             done
           fi

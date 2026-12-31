@@ -1,4 +1,4 @@
-# AI 服务补充规则（每行一个域名，编译时自动合并至 srs/ai.srs）
+# AI 服务补充规则（每行一个域名，编译时自动合并至 srs/ai-services.srs）
 openai.com
 chatgpt.com
 oaistatic.com
