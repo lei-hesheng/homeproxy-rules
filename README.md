@@ -1,12 +1,20 @@
-# Router Rules (HomeProxy / sing-box .srs)
+# Router Rules（HomeProxy / sing-box 二进制规则集）
 
-Auto-updated daily via GitHub Actions from upstream open-source rule repositories:
-- **Upstream `.srs` (`sing-box`)**: `MetaCubeX/meta-rules-dat` (`sing` branch)
-- **Upstream Rule Lists**: `blackmatrix7/ios_rule_script`, `Loyalsoldier/v2ray-rules-dat`, `1715173329/IPCIDR-CHINA`
-- **Ad-Blocking (`srs/adblock.srs`)**: `privacy-protection-tools/anti-AD`, `Cats-Team/AdRules`, `Loyalsoldier/v2ray-rules-dat` (`reject-list.txt`)
-- **Custom AI / Proxy / Direct Rules**: `rules/ai.txt`, `rules/proxy_extra.txt`, `rules/direct_extra.txt`
+本项目通过 GitHub Actions 每日自动抓取开源上游规则，融合去重并编译为 **`sing-box` 原生高速 `.srs` 二进制规则集**，供路由器 HomeProxy 远程订阅热更新使用。
 
-## Directory Structure
-- `srs/` — Compiled binary `.srs` rule-sets for `sing-box` / HomeProxy (including `adblock.srs`)
-- `lists/` — Plaintext reference lists (`china_list.txt`, `china_ip4.txt`, `china_ip6.txt`, `proxy_list.txt`, `direct_list.txt`)
-- `rules/` — Editable source domain lists
+## 自动更新时间表
+- **每日 01:00（北京时间 / 17:00 UTC）**：自动拉取上游最新规则 → 父子域名融合剪枝去重 → `sing-box rule-set compile` 编译 `.srs` → 推送至 `main` 并刷新 jsDelivr CDN 缓存。
+
+## 生成的 `.srs` 规则集（`srs/`）
+| 文件 | 用途 | 融合上游来源 |
+| :--- | :--- | :--- |
+| `srs/adblock.srs` | 浏览器与手机 App 去广告 | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
+| `srs/ai.srs` | AI 服务专线分流 | `blackmatrix7/ios_rule_script`（OpenAI / Claude / Gemini / Copilot）+ `rules/ai.txt` |
+| `srs/proxy_extra.srs` | 境外常用平台与流媒体 | `blackmatrix7/ios_rule_script`（Telegram / GitHub / YouTube / Netflix / Disney+ / Spotify / TikTok）+ `rules/proxy_extra.txt` |
+| `srs/direct_extra.srs` | 国内加速 CDN 与苹果/微软直连 | `blackmatrix7/ios_rule_script`（Apple / iCloud）+ `rules/direct_extra.txt` |
+| `srs/geosite-cn.srs` / `srs/geoip-cn.srs` / `srs/geosite-geolocation-!cn.srs` | 大陆域名、IP 与境外域名库 | `MetaCubeX/meta-rules-dat`（`sing` 分支） |
+
+## 目录说明
+- `srs/`：编译后的 `.srs` 二进制规则集（路由器直接引用 `https://testingcf.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/<文件名>`）
+- `rules/`：可人工维护的补充域名源列表（支持 `#` 注释，推送即触发重编）
+- `lists/`：同步保留的纯文本对照列表（`china_list.txt`、`china_ip4.txt`、`china_ip6.txt` 等）
