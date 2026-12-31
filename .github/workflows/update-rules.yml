@@ -33,18 +33,19 @@ jobs:
           tar -xzf /tmp/tools/sing-box.tar.gz -C /tmp/tools --strip-components=1
           chmod +x /tmp/tools/sing-box
 
-      - name: Fetch upstream configs, merge, and compile .srs
+      - name: Fetch upstream iOS-Stash & AdBlock configs, merge, and compile .srs
         run: |
           mkdir -p srs
           python3 - << 'PY'
-          import json, re, sys, urllib.request
+          import ipaddress, json, re, sys, urllib.request
 
           DOMAIN_RE = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+')
           IPV4_RE = re.compile(r'\d+(?:\.\d+){3}')
           PROTECTED_CORE = {
-              'baidu.com', 'qq.com', 'taobao.com', 'jd.com',
+              'baidu.com', 'qq.com', 'weixin.qq.com', 'taobao.com', 'jd.com', 'alipay.com', '12306.cn',
               'apple.com', 'icloud.com', 'microsoft.com', 'google.com',
-              'gstatic.com', 'googleapis.com', 'github.com', 'jsdelivr.net',
+              'gstatic.com', 'googleapis.com', 'github.com', 'raw.githubusercontent.com',
+              'jsdelivr.net', 'cdn.jsdelivr.net', 'testingcf.jsdelivr.net',
               'openai.com', 'chatgpt.com', 'anthropic.com', 'claude.ai',
           }
 
@@ -54,18 +55,22 @@ jobs:
           def fetch_lines(url):
               try:
                   req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-                  with urllib.request.urlopen(req, timeout=15) as r:
+                  with urllib.request.urlopen(req, timeout=20) as r:
                       return r.read().decode('utf-8', errors='ignore').splitlines()
               except Exception as e:
                   print(f"Warn: failed to fetch {url}: {e}")
                   return []
 
-          def parse_domains(lines, is_adblock=False):
-              domains, suffixes = set(), set()
+          def parse_rules(lines, is_adblock=False, include_ip=True):
+              domains, suffixes, cidrs = set(), set(), set()
               for raw in lines:
                   line = raw.strip()
-                  if not line or line.startswith(('#', ';', '!', '@@')) or line.startswith(('regexp:', 'keyword:')):
+                  if not line or line.startswith(('#', ';', '!', '@@', 'payload:')) or line.startswith(('regexp:', 'keyword:')):
                       continue
+                  # Support Clash/Stash YAML list items: - 'DOMAIN-SUFFIX,example.com' or - DOMAIN-SUFFIX,example.com
+                  if line.startswith('- '):
+                      line = line[2:].strip().strip("'\"")
+
                   if line.startswith('||') and line.endswith('^'):
                       val = line[2:-1].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
@@ -78,6 +83,14 @@ jobs:
                       val = line.split(',', 2)[1].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
                           domains.add(val)
+                  elif line.startswith(('IP-CIDR,', 'IP-CIDR6,')) and include_ip and not is_adblock:
+                      val = line.split(',', 2)[1].strip()
+                      try:
+                          net = ipaddress.ip_network(val, strict=False)
+                          if not net.is_private and not net.is_loopback and not net.is_link_local and not net.is_multicast:
+                              cidrs.add(str(net))
+                      except ValueError:
+                          pass
                   elif line.startswith('full:'):
                       val = line[5:].strip().lower()
                       if is_valid_domain(val) and not (is_adblock and val in PROTECTED_CORE):
@@ -106,51 +119,84 @@ jobs:
                   d for d in domains
                   if d not in pruned_suffixes and not any('.'.join(d.split('.')[i:]) in pruned_suffixes for i in range(1, len(d.split('.')) - 1))
               }
-              return sorted(pruned_domains), sorted(pruned_suffixes)
 
+              # Collapse overlapping IP CIDRs
+              v4_nets = [ipaddress.ip_network(c) for c in cidrs if ':' not in c]
+              v6_nets = [ipaddress.ip_network(c) for c in cidrs if ':' in c]
+              merged_cidrs = [str(n) for n in ipaddress.collapse_addresses(v4_nets)] + [str(n) for n in ipaddress.collapse_addresses(v6_nets)]
+
+              return sorted(pruned_domains), sorted(pruned_suffixes), merged_cidrs
+
+          STASH = 'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash'
           sources = {
               'ai': {
                   'local': 'rules/ai.txt',
+                  'include_ip': False,
                   'upstream': [
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Claude/Claude.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Gemini/Gemini.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Copilot/Copilot.list',
+                      f'{STASH}/OpenAI/OpenAI.list',
+                      f'{STASH}/Claude/Claude.list',
+                      f'{STASH}/Gemini/Gemini.list',
+                      f'{STASH}/Copilot/Copilot.list',
+                      f'{STASH}/BardAI/BardAI.list',
                   ],
               },
               'proxy_extra': {
                   'local': 'rules/proxy_extra.txt',
+                  'include_ip': True,
                   'upstream': [
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Claude/Claude.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Gemini/Gemini.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GitHub/GitHub.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/YouTube/YouTube.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Netflix/Netflix.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Disney/Disney.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/TikTok/TikTok.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Twitter/Twitter.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Discord/Discord.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Reddit/Reddit.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Wikipedia/Wikipedia.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Twitch/Twitch.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Notion/Notion.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Figma/Figma.list',
+                      f'{STASH}/OpenAI/OpenAI.list',
+                      f'{STASH}/Claude/Claude.list',
+                      f'{STASH}/Gemini/Gemini.list',
+                      f'{STASH}/Copilot/Copilot.list',
+                      f'{STASH}/Google/Google.list',
+                      f'{STASH}/Telegram/Telegram.list',
+                      f'{STASH}/GitHub/GitHub.list',
+                      f'{STASH}/YouTube/YouTube.list',
+                      f'{STASH}/Netflix/Netflix.list',
+                      f'{STASH}/Disney/Disney.list',
+                      f'{STASH}/PrimeVideo/PrimeVideo.list',
+                      f'{STASH}/HBO/HBO.list',
+                      f'{STASH}/Spotify/Spotify.list',
+                      f'{STASH}/TikTok/TikTok.list',
+                      f'{STASH}/Twitter/Twitter.list',
+                      f'{STASH}/Facebook/Facebook.list',
+                      f'{STASH}/Instagram/Instagram.list',
+                      f'{STASH}/WhatsApp/WhatsApp.list',
+                      f'{STASH}/Discord/Discord.list',
+                      f'{STASH}/Reddit/Reddit.list',
+                      f'{STASH}/Wikipedia/Wikipedia.list',
+                      f'{STASH}/Twitch/Twitch.list',
+                      f'{STASH}/Notion/Notion.list',
+                      f'{STASH}/Figma/Figma.list',
+                      f'{STASH}/Steam/Steam.list',
+                      f'{STASH}/PayPal/PayPal.list',
+                      f'{STASH}/Pixiv/Pixiv.list',
+                      f'{STASH}/Line/Line.list',
+                      f'{STASH}/Bahamut/Bahamut.list',
                   ],
               },
               'direct_extra': {
                   'local': 'rules/direct_extra.txt',
+                  'include_ip': False,
                   'upstream': [
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/iCloud/iCloud.list',
-                      'https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GoogleCN/GoogleCN.list',
+                      f'{STASH}/Apple/Apple.list',
+                      f'{STASH}/AppleID/AppleID.list',
+                      f'{STASH}/AppStore/AppStore.list',
+                      f'{STASH}/TestFlight/TestFlight.list',
+                      f'{STASH}/iCloud/iCloud.list',
+                      f'{STASH}/GoogleCN/GoogleCN.list',
+                      f'{STASH}/ChinaMedia/ChinaMedia.list',
+                      f'{STASH}/BiliBili/BiliBili.list',
+                      f'{STASH}/WeChat/WeChat.list',
+                      f'{STASH}/NetEaseMusic/NetEaseMusic.list',
+                      f'{STASH}/SteamCN/SteamCN.list',
                   ],
               },
               'adblock': {
                   'local': 'rules/adblock_extra.txt',
+                  'include_ip': False,
                   'upstream': [
+                      f'{STASH}/AdvertisingLite/AdvertisingLite.list',
                       'https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/AWAvenue-Ads-Rule.txt',
                       'https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt',
                       'https://raw.githubusercontent.com/privacy-protection-tools/anti-AD/master/anti-ad-domains.txt',
@@ -165,7 +211,7 @@ jobs:
               lines = open(cfg['local'], encoding='utf-8').read().splitlines() if cfg['local'] else []
               for u in cfg['upstream']:
                   lines.extend(fetch_lines(u))
-              domains, suffixes = parse_domains(lines, is_adblock=is_adblock)
+              domains, suffixes, cidrs = parse_rules(lines, is_adblock=is_adblock, include_ip=cfg['include_ip'])
               if is_adblock and (len(domains) + len(suffixes) <= 30000):
                   print(f"ERROR: adblock rule count too low ({len(domains) + len(suffixes)}), aborting!", file=sys.stderr)
                   sys.exit(1)
@@ -174,9 +220,11 @@ jobs:
                   rule['domain'] = domains
               if suffixes:
                   rule['domain_suffix'] = suffixes
+              if cidrs:
+                  rule['ip_cidr'] = cidrs
               with open(f'/tmp/{name}.json', 'w', encoding='utf-8') as f:
                   json.dump({'version': 2, 'rules': [rule]}, f)
-              print(f'{name}: {len(domains)} exact domains, {len(suffixes)} suffixes')
+              print(f'{name}: {len(domains)} domains, {len(suffixes)} suffixes, {len(cidrs)} cidrs')
           PY
 
           for name in ai proxy_extra direct_extra adblock; do
@@ -198,7 +246,7 @@ jobs:
             git commit -m "chore: update .srs rules $(date -u +'%Y-%m-%d')"
             git pull --rebase --autostash origin main
             git push
-            for f in ai.srs proxy_extra.srs direct_extra.srs adblock.srs; do
+            for f in ai.srs proxy_extra.srs direct_extra.srs adblock.srs geoip-cn.srs geosite-cn.srs "geosite-geolocation-!cn.srs"; do
               curl -s "https://purge.jsdelivr.net/gh/lei-hesheng/router-rules@main/srs/$f" || true
             done
           fi
