@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 自动抓取上游规则并编译为 sing-box 原生 .srs 二进制规则集
 name: Update Rules
 
