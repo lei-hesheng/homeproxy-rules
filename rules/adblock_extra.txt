@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 去广告与 HTTPDNS 拦截补充规则（每行一个域名，编译时自动合并至 srs/ads-block.srs）
 ntp.msn.com
 ntp.msn.cn

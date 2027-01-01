@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # 国内直连与加速 CDN 补充规则（每行一个域名，编译时自动合并至 srs/china-direct.srs）
 icloud.com
 icloud.com.cn
@@ -20,7 +21,8 @@ mirrors.tuna.tsinghua.edu.cn
 mirrors.ustc.edu.cn
 mirrors.aliyun.com
 mirrors.cloud.tencent.com
-mirrors.huawe# 国内直连与加速 CDN 补充规则（每行一个域名，编译时自动合并至 srs/china-direct.srs）
+mirrors.huawe# SPDX-License-Identifier: GPL-3.0-or-later
+# 国内直连与加速 CDN 补充规则（每行一个域名，编译时自动合并至 srs/china-direct.srs）
 icloud.com
 mirrors.163.com
 hf-mirror.com
