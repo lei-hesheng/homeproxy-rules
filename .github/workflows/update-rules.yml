@@ -262,3 +262,15 @@ jobs:
               curl -s "https://purge.jsdelivr.net/gh/lei-hesheng/homeproxy-rules@main/srs/$f" || true
             done
           fi
+
+      - name: Publish .srs to GitHub Release (mrs-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view mrs-latest >/dev/null 2>&1; then
+            gh release upload mrs-latest srs/*.srs --clobber
+          else
+            gh release create mrs-latest srs/*.srs \
+              --title "mrs-latest" \
+              --notes "Automated sing-box .srs rule-sets (updated $(date -u +'%Y-%m-%d %H:%M UTC'))"
+          fi

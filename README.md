@@ -14,11 +14,12 @@
 
 ---
 
-## 规则集清单（`srs/`）
+## 规则集清单（`srs/` & Release `mrs-latest`）
 
-路由器可直接订阅以下 CDN 地址（推荐 `testingcf.jsdelivr.net`）：
+路由器可直接订阅 **GitHub Release (`mrs-latest`)**（无 CDN 缓存延迟）或 jsDelivr CDN 地址：
 
-`https://testingcf.jsdelivr.net/gh/lei-hesheng/homeproxy-rules@main/srs/<文件名>`
+- **GitHub Release（推荐，实时更新）**：`https://github.com/lei-hesheng/homeproxy-rules/releases/download/mrs-latest/<文件名>`
+- **jsDelivr CDN**：`https://testingcf.jsdelivr.net/gh/lei-hesheng/homeproxy-rules@main/srs/<文件名>`
 
 | 规则文件 | 用途说明 | 融合上游来源 |
 | :--- | :--- | :--- |
