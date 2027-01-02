@@ -22,7 +22,7 @@
 
 | 规则文件 | 用途说明 | 融合上游来源 |
 | :--- | :--- | :--- |
-| `ads-block.srs` | 浏览器与手机 App 去广告（含 HTTPDNS 拦截） | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
+| `ads-block.srs` | 浏览器与手机 App 去广告（含 HTTPDNS 拦截） | `秋风 AWAvenue-Ads-Rule` + `AdGuardSDNSFilter` + `anti-AD` + `AdRules (dns.txt)` + `HaGeZi Multi Pro` + `Loyalsoldier reject-list` + `rules/adblock_extra.txt` |
 | `ai-services.srs` | 境外 AI 服务专线分流（建议固定高纯净家宽节点） | `v2fly/domain-list-community`（`category-ai-!cn` / `openai` / `anthropic` / `google-gemini` / `xai` / `perplexity` / `cursor` / `huggingface`）+ `rules/ai.txt` |
 | `global-proxy.srs` | 境外常用平台、流媒体与开发服务（含 Telegram IP-CIDR） | `v2fly/domain-list-community`（`google` / `youtube` / `github` / `telegram` / `netflix` / `disney` / `primevideo` / `hbo` / `spotify` / `tiktok` / `twitter` / `meta` / `discord` / `reddit` / `wikimedia` / `twitch` / `notion` / `figma` / `steam` / `paypal` / `pixiv` / `line` / `bahamut`）+ `MetaCubeX` Telegram CIDR + `rules/proxy_extra.txt` |
 | `china-direct.srs` | 国内加速 CDN、国内主流应用与苹果/微软直连 | `v2fly/domain-list-community`（`apple` / `icloud` / `google-cn` / `bilibili` / `netease` / `tencent` / `alibaba` / `bytedance`）+ `rules/direct_extra.txt` |
@@ -72,7 +72,8 @@ homeproxy-rules/
 - [TG-Twilight/AWAvenue-Ads-Rule](https://github.com/TG-Twilight/AWAvenue-Ads-Rule) — 秋风去广告规则
 - [AdguardTeam/AdGuardSDNSFilter](https://github.com/AdguardTeam/AdGuardSDNSFilter) — AdGuard DNS 广告过滤规则
 - [privacy-protection-tools/anti-AD](https://github.com/privacy-protection-tools/anti-AD) — anti-AD 中文区去广告规则
-- [Cats-Team/AdRules](https://github.com/Cats-Team/AdRules) — AdRules 去广告规则集
+- [Cats-Team/AdRules](https://github.com/Cats-Team/AdRules) — AdRules (`dns.txt`) 去广告规则集
+- [hagezi/dns-blocklists](https://github.com/hagezi/dns-blocklists) — HaGeZi Multi Pro 综合广告与追踪过滤规则
 - [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) — `reject-list` 等基础规则数据
 
 ---
